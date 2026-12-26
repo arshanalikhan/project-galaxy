@@ -32,7 +32,7 @@ export function exportHtml(root, out) {
 }
 
 let session = 'main'; // latest main-thread session, so map lookups share its comet
-const EDIT = /^(Edit|Write|MultiEdit|NotebookEdit)$/;
+const EDIT = /^(Edit|Write|MultiEdit|NotebookEdit)$/, SHELL = /^(Bash|PowerShell)$/;
 /** Turn a raw hook record into something the page can show, or null to ignore it. */
 function toEvent(raw, g) {
   const root = slash(g.root) + '/', low = root.toLowerCase();
@@ -46,8 +46,12 @@ function toEvent(raw, g) {
   if (raw.n === 'Read' && known(p)) { const f = g.files[p], part = raw.l ? Math.min(1, raw.l / Math.max(1, f.lines)) : raw.o ? Math.max(0, 1 - raw.o / Math.max(1, f.lines)) : 1; return { ...o, kind: 'read', files: [p], tok: Math.round(tok(f.z) * part) }; }
   if (EDIT.test(raw.n) && p) return { ...o, kind: 'edit', files: [p] };
   if (raw.n === 'Grep' || raw.n === 'Glob') return { ...o, kind: 'search', files: known(p) ? [p] : [], dir: known(p) ? undefined : (p || '').replace(/\/$/, ''), label: raw.q };
-  if (raw.b?.length) { const fs_ = raw.b.map(rel).flatMap(b => known(b) ? [b] : b ? Object.keys(g.files).filter(f => f.endsWith('/' + b)).slice(0, 1) : []); if (fs_.length) return { ...o, kind: 'run', files: [...new Set(fs_)].slice(0, 6) }; }
-  return null;
+  if (raw.i && raw.e === 'PostToolUse' && SHELL.test(raw.n)) return { ...o, kind: 'done', id: raw.i };
+  const files = [...new Set((raw.b || []).map(rel).flatMap(b => known(b) ? [b] : b ? Object.keys(g.files).filter(f => f.endsWith('/' + b)).slice(0, 1) : []))].slice(0, 6);
+  const id = SHELL.test(raw.n) ? raw.i : undefined;                             // only commands report when they are over
+  // A command on the project's own files belongs with them. Anything else happens somewhere outside: a phone, a browser, a server.
+  if (raw.c && !(raw.c === 'terminal' && files.length)) return { ...o, kind: 'place', place: raw.c, files, label: raw.d, id };
+  return files.length ? { ...o, kind: 'run', files, id } : null;
 }
 
 // Differs whenever any of the skill's own files do, so an updated skill can tell that a view was started by the old one.
@@ -92,8 +96,14 @@ export async function close(root) {
 
 /** Drops repeats: a step is logged twice when the skill was loaded twice, or is also set up in the settings. */
 function once() {
-  const seen = new Map();
-  return r => { const k = JSON.stringify([r.e, r.s, r.a, r.n, slash(r.f || '').toLowerCase(), r.q, r.o, r.b]), t = seen.get(k); seen.set(k, r.t); if (seen.size > 200) seen.delete(seen.keys().next().value); return !(t && r.t - t < 1500); };
+  const seen = new Map(), put = (k, v) => { seen.set(k, v); if (seen.size > 400) seen.delete(seen.keys().next().value); };
+  return r => {
+    const step = JSON.stringify([r.s, r.a, r.n, slash(r.f || '').toLowerCase(), r.q, r.o, r.b?.length ? r.b : 0]), was = seen.get(step), id = r.i && r.e + r.i;
+    if (id && seen.has(id)) return false;                                       // the same hooks, loaded twice
+    if (id) put(id, 1);
+    put(step, { t: r.t, i: r.i });
+    return !was || (r.i ? !!was.i || r.t - was.t > 1500 : r.t - was.t > (was.i ? 6e5 : 1500));   // or an older version's hooks, still active beside these
+  };
 }
 
 export async function serve(root, wanted) {
@@ -140,7 +150,8 @@ export async function serve(root, wanted) {
       const b = Buffer.alloc(size - at), fd = fs.openSync(log, 'r'); fs.readSync(fd, b, 0, b.length, at); fs.closeSync(fd); at = size;
       const t = tail + b.toString('utf8'), cut = t.lastIndexOf('\n'); tail = t.slice(cut + 1);
       const raws = parseLog(t.slice(0, cut + 1)).filter(fresh);
-      if (raws.some(r => EDIT.test(r.n) || r.n === 'note' || r.b)) reload();   // new files must exist before a probe visits them
+      // New files must be on the map before Claude is shown there. A command may have made some too.
+      if (raws.some(r => EDIT.test(r.n) || r.n === 'note') || (Date.now() - read > 1500 && raws.some(r => SHELL.test(r.n) && r.e === 'PostToolUse'))) reload();
       for (const r of raws) { const e = toEvent(r, g); if (e) all({ type: 'event', event: e }); }
     }
   }, 250);

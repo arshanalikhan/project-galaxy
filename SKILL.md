@@ -1,42 +1,30 @@
 ---
 name: project-galaxy
-description: Maps a codebase into a small queryable graph (files, symbols with line ranges, imports) and shows it as a live 3D galaxy where planets are files, suns are folders and Claude's logo circles the file it is working on. When the user just types its name ("project-galaxy", "project galaxy", "open the galaxy"), invoke it at once, even in the middle of other work - it opens the live view. Also use it to find code cheaply in medium or large projects instead of reading whole files - "where is X handled", "how is this repo organised", "what uses this function", "what breaks if I change this file", getting oriented in an unfamiliar repo, or starting a change that spans several files. And use it when the user asks to see, visualise or map their project, wants a graph, galaxy, planets or 3D view of the code, asks to watch what Claude is doing, or wants to save tokens while exploring.
+description: Maps a codebase into a small queryable graph (files, symbols with line ranges, imports) and shows it as a live 3D galaxy where planets are files, suns are folders and Claude's logo circles whatever it is working on, from a file to a connected phone or a browser. When the user just types its name ("project-galaxy", "project galaxy", "open the galaxy"), invoke it at once, even in the middle of other work - it opens the live view. Also use it to find code cheaply in medium or large projects instead of reading whole files - "where is X handled", "how is this repo organised", "what uses this function", "what breaks if I change this file", getting oriented in an unfamiliar repo, or starting a change that spans several files. And use it when the user asks to see, visualise or map their project, wants a graph, galaxy, planets or 3D view of the code, asks to watch what Claude is doing, or wants to save tokens while exploring.
 argument-hint: "[question about the code, or nothing to open the live view]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/galaxy.mjs" *)
 hooks:
+  PreToolUse:
+    - matcher: "Bash|PowerShell|WebFetch|WebSearch|mcp__.*([Bb]rowser|[Cc]hrome|[Pp]laywright|[Pp]uppeteer|computer-use|[Aa]ndroid|[Mm]obile|[Aa]ppium|[Ss]imulator).*"
+      hooks:
+        - type: command
+          command: node
+          args: ["-e", "const p=require('path'),f=require('fs'),x=[process.env.CLAUDE_PLUGIN_ROOT,p.join(require('os').homedir(),'.claude','skills','project-galaxy')].map(d=>d&&p.join(d,'scripts','log.mjs')).find(d=>d&&f.existsSync(d));x&&import(require('url').pathToFileURL(x).href)"]
+          async: true
+          timeout: 10
   PostToolUse:
     - matcher: "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash|PowerShell"
       hooks:
         - type: command
           command: node
-          args:
-            - "-e"
-            - >-
-              const f=require('fs'),p=require('path');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{
-              const e=JSON.parse(s),i=e.tool_input||{},sh=/^(Bash|PowerShell)$/.test(e.tool_name),q=i.file_path||i.notebook_path||i.path,file=q&&p.resolve(e.cwd||'.',q);
-              const map=x=>{for(let u;x;x=u){const g=p.join(x,'.galaxy');if(f.existsSync(p.join(g,'graph.json')))return g;if((u=p.dirname(x))===x)return}};
-              const d=map(file)||map(e.cwd)||map(process.env.CLAUDE_PROJECT_DIR);if(!d)return;
-              const r={t:Date.now(),e:e.hook_event_name,s:e.session_id,a:e.agent_id,n:e.tool_name,f:file,o:i.offset,l:i.limit,
-              q:sh?undefined:String(i.pattern||e.prompt||'').replace(/\s+/g,' ').slice(0,140),
-              b:sh&&!/galaxy\.mjs/.test(i.command)?(String(i.command).match(/[\w.@\/\\:-]+\.\w{1,6}\b/g)||[]).slice(0,8):undefined};
-              if(sh&&!(r.b&&r.b.length))return;f.appendFileSync(p.join(d,'activity.jsonl'),JSON.stringify(r)+'\n')}catch{}})
+          args: ["-e", "const p=require('path'),f=require('fs'),x=[process.env.CLAUDE_PLUGIN_ROOT,p.join(require('os').homedir(),'.claude','skills','project-galaxy')].map(d=>d&&p.join(d,'scripts','log.mjs')).find(d=>d&&f.existsSync(d));x&&import(require('url').pathToFileURL(x).href)"]
           async: true
           timeout: 10
   UserPromptSubmit:
     - hooks:
         - type: command
           command: node
-          args:
-            - "-e"
-            - >-
-              const f=require('fs'),p=require('path');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{
-              const e=JSON.parse(s),i=e.tool_input||{},sh=/^(Bash|PowerShell)$/.test(e.tool_name),q=i.file_path||i.notebook_path||i.path,file=q&&p.resolve(e.cwd||'.',q);
-              const map=x=>{for(let u;x;x=u){const g=p.join(x,'.galaxy');if(f.existsSync(p.join(g,'graph.json')))return g;if((u=p.dirname(x))===x)return}};
-              const d=map(file)||map(e.cwd)||map(process.env.CLAUDE_PROJECT_DIR);if(!d)return;
-              const r={t:Date.now(),e:e.hook_event_name,s:e.session_id,a:e.agent_id,n:e.tool_name,f:file,o:i.offset,l:i.limit,
-              q:sh?undefined:String(i.pattern||e.prompt||'').replace(/\s+/g,' ').slice(0,140),
-              b:sh&&!/galaxy\.mjs/.test(i.command)?(String(i.command).match(/[\w.@\/\\:-]+\.\w{1,6}\b/g)||[]).slice(0,8):undefined};
-              if(sh&&!(r.b&&r.b.length))return;f.appendFileSync(p.join(d,'activity.jsonl'),JSON.stringify(r)+'\n')}catch{}})
+          args: ["-e", "const p=require('path'),f=require('fs'),x=[process.env.CLAUDE_PLUGIN_ROOT,p.join(require('os').homedir(),'.claude','skills','project-galaxy')].map(d=>d&&p.join(d,'scripts','log.mjs')).find(d=>d&&f.existsSync(d));x&&import(require('url').pathToFileURL(x).href)"]
           async: true
           timeout: 10
 ---
@@ -107,16 +95,16 @@ Notes show up in later `find`, `show` and `map` results, including in future ses
 
 Apart from the case above, open it only when the user asks to see the project or watch you work, with the same `open` command. Running it again is safe: it reports the address of the view that is already open, and updates the title.
 
-While this skill is active, your reads, edits and searches appear on their own; there is nothing to report by hand. `close` stops the view. It also stops by itself after half an hour with nobody watching.
+While this skill is active, your reads, edits, searches, commands and browser steps appear on their own; there is nothing to report by hand. The description you give a command is shown on screen while it runs, so write it for the user and name the place: "Check on the phone whether the video keeps playing" says more than "Run test script". `close` stops the view. It also stops by itself after half an hour with nobody watching.
 
 The page is light enough to leave open: it draws at a low rate while Claude moves, and stops drawing completely after about 20 seconds without activity until something happens or the mouse moves over it. A still picture is therefore normal, not a fault.
 
 `export <out.html>` saves a standalone copy that opens offline. It contains file names, symbols, comments and notes, so tell the user that before they share it.
 
-If the user asks what they are looking at: each sun is a folder and each planet a file, sized by length. Lines are imports. The orange burst circling a planet is Claude, drawn as its logo, with a smaller one for each subagent. Clicking a planet shows its imports and turns its functions into moons. "Follow Claude" keeps the camera on the work.
+If the user asks what they are looking at: each sun is a folder and each planet a file, sized by length. Lines are imports. The orange burst circling a planet is Claude, drawn as its logo, with a smaller one for each subagent. Round signs are places outside the files, such as a phone, a browser, Git or a build, and appear the first time you work there. Clicking a planet shows its imports and turns its functions into moons. "Follow Claude" keeps the camera on the work.
 
 If the user wants tracking in every session without invoking the skill, read `references/always-on.md`.
 
 ## What is stored
 
-`.galaxy/` stays on the user's machine. It holds the index, notes, and an activity log with file paths, search patterns and the first 140 characters of each prompt, which the view shows as the current task. Shell commands are not stored, only the file names in them. Files that usually hold credentials (`.env`, keys) are never indexed. Deleting the folder removes everything.
+`.galaxy/` stays on the user's machine. It holds the index, notes, and an activity log with file paths, search patterns, the descriptions you give your commands and browser steps, and the first 140 characters of each prompt, which the view shows as the current task. Commands themselves are not stored, only the file names in them and the kind of tool they use. Files that usually hold credentials (`.env`, keys) are never indexed. Deleting the folder removes everything.

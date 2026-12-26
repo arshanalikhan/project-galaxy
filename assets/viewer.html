@@ -22,7 +22,7 @@ h1{font-size:25px;line-height:1.1;font-weight:600;margin:0 0 4px;overflow-wrap:a
 .facts{color:var(--dim);margin:0;font-variant-numeric:tabular-nums}
 #now{border-left:2px solid var(--claude);padding:1px 0 1px 12px}
 #now[data-idle]{border-color:var(--line)}
-#now b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+#now b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
 #now span,#now p{color:var(--dim);margin:0}
 #now p{margin-top:5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #groups{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -101,7 +101,19 @@ const PALETTE=['#d9a441','#4fb3a2','#6e97d6','#c4605a','#97ad50','#a98bd0','#d3c
 // Past the eight main colours, quieter ones: easy to tell from the main areas, but not plain grey.
 const colour=i=>PALETTE[i]||(PALETTE[i]=(h=>{const c=[0,8,4].map(n=>{const k=(n+h/30)%12;return .63-.14*Math.max(-1,Math.min(k-3,9-k,1))});return{h:`rgb(${c.map(v=>Math.round(v*255))})`,c}})(i*137.5%360));
 const KIND={read:{verb:'Reading',h:'#dce9ff'},edit:{verb:'Editing',h:'#d97757'},search:{verb:'Searching',h:'#7fd0c0'},map:{verb:'Checking the map',h:'#7fd0c0'},run:{verb:'Using the shell on',h:'#d3c7a6'}};
-for(const k in KIND)KIND[k].c=hex(KIND[k].h);
+KIND.place={verb:'',h:'#a9bcd6'};for(const k in KIND)KIND[k].c=hex(KIND[k].h);
+// Work outside the files. Each place appears on the map once Claude goes there: name, status text, sign (drawn on a 24-unit grid), side of the map.
+const PLACES={
+  phone:['Phone','Using the phone','M8.5 4h7A1.5 1.5 0 0 1 17 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 18.500v-13A1.5 1.5 0 0 1 8.500 4zM11 17h2',.9],
+  browser:['Browser','Using the browser','M5 5.500h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM4 9.500h16M6.600 7.500h.01M9 7.500h.01',-.9],
+  build:['Builds and tests','Building or testing','M5.500 12.500l4.500 4.500l8.500-9.500',.25],
+  git:['Git','Using Git','M8 8.500v7M8 8.500a2 2 0 1 0 0-4a2 2 0 1 0 0 4zM8 19.500a2 2 0 1 0 0-4a2 2 0 1 0 0 4zM16.500 10.500a2 2 0 1 0 0-4a2 2 0 1 0 0 4zM16.500 10.500c0 3-3 3.500-8 5',1.6],
+  terminal:['Terminal','Using the terminal','M5.500 7.500l4.500 4.500l-4.500 4.500M12.500 17h6',-.3],
+  web:['Web','Looking on the web','M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM4 12h16M12 4c2.500 2.200 3.600 5 3.600 8s-1.100 5.800-3.600 8c-2.500-2.200-3.600-5-3.600-8s1.100-5.800 3.600-8z',-1.6],
+  server:['Server','Working on a server','M5 5h14v5.500H5zM5 13.500h14V19H5zM8 7.750h.01M8 16.250h.01',2.3],
+  data:['Database','Using the database','M5.500 7c0-1.500 2.900-2.700 6.500-2.700s6.500 1.200 6.500 2.700s-2.900 2.700-6.500 2.700s-6.500-1.200-6.500-2.700zM5.500 7v10c0 1.500 2.900 2.700 6.500 2.700s6.500-1.200 6.500-2.700V7M5.500 12c0 1.500 2.900 2.700 6.500 2.700s6.500-1.200 6.500-2.700',-2.3],
+  vm:['Virtual machine','Using a virtual machine','M7.500 7.500h9v9h-9zM10 4.500v3M14 4.500v3M10 16.500v3M14 16.500v3M4.500 10h3M4.500 14h3M16.500 10h3M16.500 14h3',3],
+  desktop:['Desktop','Using the desktop','M4 5h16v11H4zM9 20h6M12 16v4',-3]};
 
 /* ---------- vectors ---------- */
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),
@@ -180,6 +192,7 @@ function load(g){
   links=g.edges.map(([a,b])=>({a:planets[a],b:planets[b]}));planets.forEach(p=>{p.out=[];p.in=[]});links.forEach(l=>{l.a.out.push(l.b);l.b.in.push(l.a)});
   let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];systems.forEach(s=>s.c.forEach((v,i)=>{lo[i]=Math.min(lo[i],v-s.own);hi[i]=Math.max(hi[i],v+s.own)}));
   extent={c:mix(lo,hi,.5),r:Math.max(12,...systems.map(s=>len(sub(s.c,mix(lo,hi,.5)))+s.own))};
+  stations.forEach(moor);
   if(sel)sel=byPath.get(sel.f.p)||null;
   chrome();if(sel)card();if(fresh){home(true)}wake(1500)
 }
@@ -193,7 +206,7 @@ const pad=()=>innerWidth>820?{l:290,r:$('card').hidden?0:360,t:0,b:0}:{l:0,r:0,t
 function headroom(){head=innerWidth>820?0:Math.max($('facts').getBoundingClientRect().bottom,$('now').getBoundingClientRect().bottom)+6;document.documentElement.style.setProperty('--head',head+'px')}
 // How much further back the camera must be for a view shaped like this one.
 const fit=()=>{const p=pad();return Math.max(1,.8*innerHeight/Math.max(200,innerWidth-p.l-p.r),.8*innerHeight/Math.max(200,innerHeight-p.t-p.b))};
-function home(now){wake(300);track=null;goal.t=[...extent.c];const p=pad();goal.d=extent.r/Math.sin(FOV/2)*(innerWidth>820?.76:.9)*Math.max(1,innerHeight/Math.max(200,innerWidth-p.l-p.r),innerHeight/Math.max(200,innerHeight-p.t-p.b));goal.pitch=.5;if(now)Object.assign(cam,{t:[...goal.t],d:goal.d*(still.matches?1:1.5)})}
+function home(now){wake(300);track=null;goal.t=[...extent.c];const p=pad();goal.d=Math.max(extent.r,...[...stations.values()].map(s=>len(sub(s.c,extent.c))+5))/Math.sin(FOV/2)*(innerWidth>820?.76:.9)*Math.max(1,innerHeight/Math.max(200,innerWidth-p.l-p.r),innerHeight/Math.max(200,innerHeight-p.t-p.b));goal.pitch=.5;if(now)Object.assign(cam,{t:[...goal.t],d:goal.d*(still.matches?1:1.5)})}
 function flyTo(p){wake(300);track=p;goal.d=Math.max(14,p.size*13)*fit()}
 function flySys(s){wake(300);track=s;goal.d=Math.max(24,s.own/Math.sin(FOV/2)*1.15)*fit()}
 
@@ -237,10 +250,13 @@ if(gl){
   B.thread=batch(thread,Array.from({length:17},(_,i)=>i/16),1,[3,3,4],gl.LINE_STRIP);
   const rib=[];for(let i=0;i<=18;i++)rib.push(i/18,-1,i/18,1);B.edge=batch(edge,rib,2,[3,3,4,2],gl.TRIANGLE_STRIP);
   // Claude is shown by its own mark, painted once from its outline and used as a picture that always faces the viewer.
-  const mark=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec2 a;out vec2 uv;void main(){vec4 v=V*vec4(c.xyz,1.);float s=sin(a.x),o=cos(a.x);uv=q*.5+.5;v.xy+=mat2(o,s,-s,o)*q*c.w;gl_Position=P*v;if(a.y>.5)gl_Position.z=-gl_Position.w*.99;}`,
+  const mark=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec3 a;out vec2 uv;void main(){vec4 v=V*vec4(c.xyz,1.);float s=sin(a.x),o=cos(a.x);uv=(vec2(mod(a.z,4.),3.-floor(a.z/4.))+q*.5+.5)*.25;v.xy+=mat2(o,s,-s,o)*q*c.w;gl_Position=P*v;if(a.y>.5)gl_Position.z=-gl_Position.w*.99;}`,
   `uniform sampler2D img;in vec2 uv;out vec4 o;void main(){o=texture(img,uv);if(o.a<.01)discard;}`);
-  B.mark=batch(mark,QUAD,2,[4,2],gl.TRIANGLE_STRIP);
-  {const c=document.createElement('canvas'),x=c.getContext('2d'),p=new Path2D(LOGO);c.width=c.height=256;x.translate(128,128);x.scale(9.2,9.2);x.translate(-12,-12);x.lineJoin='round';x.lineWidth=2.2;x.strokeStyle='#080b11';x.stroke(p);x.fillStyle='#d97757';x.fill(p);
+  B.mark=batch(mark,QUAD,2,[4,3],gl.TRIANGLE_STRIP);
+  {const c=document.createElement('canvas'),x=c.getContext('2d'),p=new Path2D(LOGO);c.width=c.height=1024;x.lineJoin=x.lineCap='round';
+   const at=(n,size,draw)=>{x.save();x.translate(n%4*256+128,Math.floor(n/4)*256+128);x.scale(size,size);x.translate(-12,-12);draw();x.restore()};
+   at(0,9.2,()=>{x.lineWidth=2.2;x.strokeStyle='#080b11';x.stroke(p);x.fillStyle='#d97757';x.fill(p)});
+   Object.values(PLACES).forEach(([,,sign],i)=>{at(i+1,9.6,()=>{x.beginPath();x.arc(12,12,11.4,0,7);x.fillStyle='#131b27';x.fill();x.lineWidth=.9;x.strokeStyle='#8ea3bf';x.stroke()});at(i+1,6.2,()=>{x.lineWidth=2;x.strokeStyle='#eef1f6';x.stroke(new Path2D(sign))})});
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
   // Far background stars sit on a fixed sphere of directions.
   const sky=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec3 k;flat out vec3 K;out vec2 uv;void main(){uv=q;K=k;vec4 v=P*vec4(mat3(V)*c.xyz*50.,1.);v.xy+=q*c.w/res*v.w*2.;gl_Position=v;}`,`in vec2 uv;flat in vec3 K;out vec4 o;void main(){o=vec4(K*smoothstep(1.,.1,length(uv)),0.);}`);
@@ -277,24 +293,35 @@ function camera(){
 const project=p=>{const v=sub(p,view.eye),z=-dot(v,view.z);if(z<.3)return null;return{x:(dot(v,view.x)*view.f*H/W/z+view.ox+1)*innerWidth/2,y:(1-dot(v,view.y)*view.f/z-view.oy)*innerHeight/2,k:view.f*innerHeight/2/z,z}};
 
 /* ---------- Claude's probes: one per agent ---------- */
+const stations=new Map(),running=new Set(),over=new Set();
+function moor(s){
+  const t=.6+PLACES[s.id][3],d=[Math.sin(t),0,Math.cos(t)],free=p=>systems.every(o=>len(sub(p,o.c))>o.own+7)&&[...stations.values()].every(o=>o===s||!o.c||len(sub(p,o.c))>20);
+  let r=extent.r*.3,p;do{p=add(add(extent.c,d,r),[0,1,0],2);r+=1.5}while(!free(p)&&r<extent.r*1.6);s.c=p;s.at??=[...p]}
+function station(id){let s=stations.get(id);if(!s&&PLACES[id]){s={id,label:PLACES[id][0],cell:Object.keys(PLACES).indexOf(id)+1,s:2,heat:0};moor(s);stations.set(id,s)}return s}
+// Bring the camera to wherever Claude is: a file, a folder or a place.
+const flyPlace=s=>{wake(300);track=s;goal.d=Math.max(34,Math.min(extent.r*.8,80))*fit()},go=to=>to.f?flyNear(to):to.cell?flyPlace(to):flySys(to);
 const probes=new Map();let queue=[],nextAt=0,sel=null,hover=null,mouse=null,moons=[],spent=0,mapped=0;
 function visit(e){
   const k=KIND[e.kind];if(!k)return;
-  const ps=(e.files||[]).map(p=>byPath.get(p)).filter(Boolean),s=e.dir!=null?sysBy.get(e.dir):null;
+  const ps=(e.files||[]).map(p=>byPath.get(p)).filter(Boolean),s=e.dir!=null?sysBy.get(e.dir):null,at=e.kind==='place'?station(e.place):null;
   ps.forEach((p,i)=>{p.heat=Math.max(p.heat,i?.75:1);p.hc=k.c});
-  const to=ps[0]||s;if(to){let b=probes.get(e.who);
+  if(at)at.heat=1;running.clear();if(e.id&&!over.has(e.id))running.add(e.id);
+  const to=at||ps[0]||s;if(to){let b=probes.get(e.who);
     // Map lookups made before the session is known belong to the same Claude.
     if(!b&&!e.agent&&probes.has('main')){b=probes.get('main');probes.delete('main');probes.set(e.who,b)}
-    if(!b){if(probes.size>7)probes.delete(probes.keys().next().value);b={pos:add(to.pos||to.at,[0,extent.r*.25,0]),trail:[],ang:0,small:e.agent};probes.set(e.who,b)}b.to=to;b.c=k.c;b.at=clock;if(following)to.f?flyNear(to):flySys(to)}
-  logLine(e,to);$('now').removeAttribute('data-idle');said=e.kind==='search'||e.kind==='map'?k.verb+(ps.length?'':' for'):k.verb;$('verb').textContent=(e.agent?'Subagent: ':'')+said;said='Last: '+(e.agent?'subagent ':'')+said[0].toLowerCase()+said.slice(1);$('file').textContent=ps.length&&e.kind!=='search'?base(ps[0].f.p)+(ps.length>1?` and ${ps.length-1} more`:''):e.label||'';headroom();
+    if(!b){if(probes.size>7)probes.delete(probes.keys().next().value);b={pos:add(to.pos||to.at,[0,extent.r*.25,0]),trail:[],ang:0,small:e.agent};probes.set(e.who,b)}b.to=to;b.c=k.c;b.at=clock;if(following)go(to)}
+  logLine(e,to);$('now').removeAttribute('data-idle');said=at?PLACES[e.place][1]:e.kind==='search'||e.kind==='map'?k.verb+(ps.length?'':' for'):k.verb;$('verb').textContent=(e.agent?'Subagent: ':'')+said;said='Last: '+(e.agent?'subagent ':'')+said[0].toLowerCase()+said.slice(1);$('file').textContent=at?e.label||at.label:ps.length&&e.kind!=='search'?base(ps[0].f.p)+(ps.length>1?` and ${ps.length-1} more`:''):e.label||'';headroom();
 }
 // Once drawing stops, stop claiming that something is happening right now.
-let said='';function quiet(){if(said&&!$('now').hasAttribute('data-idle')){$('now').setAttribute('data-idle','');$('verb').textContent=said}}
+let said='';function quiet(){if(said&&!running.size&&!$('now').hasAttribute('data-idle')){$('now').setAttribute('data-idle','');$('verb').textContent=said}}
 function flyNear(p){wake(300);track=p;goal.d=Math.max(26,Math.min(p.sys.own*2.3,95))*fit()}
-function logLine(e,to){const li=el('li'),b=el(to?'button':'div'),d=el('i');d.style.background=KIND[e.kind].h;const n=e.files?.length||0;b.append(d,el('span','',(KIND[e.kind].verb.replace('Using the shell on','Shell').replace('Checking the map','Map'))+' '+(n&&e.kind!=='search'&&e.kind!=='map'?base(e.files[0]):e.label||(n?base(e.files[0]):''))));if(to)b.onclick=()=>to.f?pick(to):flySys(to);li.append(b);$('log').prepend(li);while($('log').children.length>7)$('log').lastChild.remove()}
+function logLine(e,to){const li=el('li'),b=el(to?'button':'div'),d=el('i');d.style.background=KIND[e.kind].h;const n=e.files?.length||0;b.append(d,el('span','',e.kind==='place'?PLACES[e.place][0]+(e.label?': '+e.label:''):(KIND[e.kind].verb.replace('Using the shell on','Shell').replace('Checking the map','Map'))+' '+(n&&e.kind!=='search'&&e.kind!=='map'?base(e.files[0]):e.label||(n?base(e.files[0]):''))));if(to)b.onclick=()=>{if(to.f)return pick(to);setFollow(false);go(to)};li.append(b);$('log').prepend(li);while($('log').children.length>7)$('log').lastChild.remove()}
 function count(e){if(e.kind==='read')spent+=e.tok||0;if(e.kind==='map')mapped+=e.tok||0}
 function facts(){const t=G.files.reduce((n,f)=>n+f.t,0)+(G.hiddenTok||0);$('facts').textContent=`${(G.files.length+(G.hidden||0)).toLocaleString()} files, about ${K(t)} tokens`+(G.hidden?`. Showing the ${G.files.length.toLocaleString()} most connected.`:'')+(spent||mapped?`. Claude has used ${[spent&&K(spent)+' reading files',mapped&&K(mapped)+' on map lookups'].filter(Boolean).join(' and ')}.`:'')}
-function onEvent(e,replay){if(e.kind==='prompt'){if(!replay||Date.now()-e.t<36e5)$('task').textContent=e.label;headroom();return}count(e);if(replay){const p=byPath.get(e.files?.[0]);if(KIND[e.kind])logLine(e,p||(e.dir!=null?sysBy.get(e.dir):null));if(p&&Date.now()-e.t<6e5){p.heat=.35;p.hc=KIND[e.kind].c}}else{queue.push(e);wake(900)}facts()}
+function onEvent(e,replay){
+  if(e.kind==='done'){over.add(e.id);if(over.size>200)over.delete(over.values().next().value);running.delete(e.id);if(!drawing)quiet();return}
+  if(e.kind==='place'&&!PLACES[e.place])return;
+  if(e.kind==='prompt'){if(!replay||Date.now()-e.t<36e5)$('task').textContent=e.label;headroom();return}count(e);if(replay){const p=byPath.get(e.files?.[0]);if(KIND[e.kind])logLine(e,e.kind==='place'?station(e.place):p||(e.dir!=null?sysBy.get(e.dir):null));if(p&&Date.now()-e.t<6e5){p.heat=.35;p.hc=KIND[e.kind].c}}else{queue.push(e);wake(900)}facts()}
 
 /* ---------- frame ---------- */
 function frame(now){
@@ -326,6 +353,11 @@ function frame(now){
   moons=[];
   if(sel){const ys=sel.f.y.filter(y=>!y[4]).slice(0,26);ys.forEach((y,i)=>{const b=basis(sel.f.p+(i%3),.25+(i%3)*.3),r=sel.s*(1.75+(i%3)*.5+Math.floor(i/9)*.25),a=i*2.4+clock*(.22-(i%3)*.05),c=Math.cos(a)*r,s=Math.sin(a)*r,pos=[0,1,2].map(j=>sel.pos[j]+b.u[j]*c+b.v[j]*s),sz=sel.s*Math.min(.24,.07+.02*Math.sqrt((y[3]-y[2])/3));moons.push({y,pos,sz});B.planet.push(...pos,sz,...mix(sel.col.c,[.9,.89,.85],.6),hash(y[0]),0,1,...sel.sys.at,1,1,1)});
     for(let i=0;i<Math.min(3,ys.length);i++){const b=basis(sel.f.p+i,.25+i*.3),r=sel.s*(1.75+i*.5);B.ring.push(...sel.pos,...b.u.map(v=>v*r),...b.v.map(v=>v*r),.8,.8,.76,.16)}}
+  const marks=[];
+  for(const s of stations.values()){
+    s.at=mix(s.at,s.c,e(3));if(len(sub(s.at,s.c))>.08)moving=true;
+    const d=len(sub(s.at,view.eye));s.s=Math.max(1.6,d*.019);s.low=0;s.heat*=Math.exp(-dt*.12);
+    marks.push([d,...s.at,s.s,0,s.s>2.4?1:0,s.cell]);if(s.heat>.04)B.glow.push(...s.at,s.s*2.7,.66,.74,.86,-.8*s.heat)}
   for(const b of probes.values()){
     const to=b.to.pos||b.to.at,R=(b.to.s||b.to.sun||1)*1.7+.5,age=clock-b.at;
     if(!calm){b.ang+=dt*(.35+2*Math.exp(-age/1.1));if(age<1.8)moving=true}      // sweeps in, then circles slowly
@@ -333,7 +365,9 @@ function frame(now){
     const z=Math.max(.55,len(sub(b.pos,view.eye))*.016)*(b.small?.7:1);b.low=R*.8+z;      // lowest point of the circle, so the file's name can sit below it
     if(!calm){b.trail.unshift({p:[...b.pos],t:clock});while(clock-b.trail.at(-1).t>1.1)b.trail.pop();
       for(let i=1;i<b.trail.length;i++){const A=b.trail[i-1],Z=b.trail[i],n=Math.min(16,Math.ceil(len(sub(A.p,Z.p))/(z*.4)));for(let j=0;j<n;j++){const f=1-(clock-A.t-(Z.t-A.t)*j/n)/1.1;B.glow.push(...mix(A.p,Z.p,j/n),z*(.35+.75*f),.85,.47,.34,-.75*f*f)}}}
-    B.glow.push(...b.pos,z*2.8,.85,.47,.34,-.9);b.z=z;B.mark.push(...b.pos,z,b.ang*.5,z>(b.to.s||b.to.sun||1)*1.3?1:0)}   // close up it passes behind the planet; from afar it stays in front
+    B.glow.push(...b.pos,z*2.8,.85,.47,.34,-.9);b.z=z;if(b.to.cell)b.to.low=b.low;
+    marks.push([len(sub(b.pos,view.eye)),...b.pos,z,b.ang*.5,(b.to.cell?b.to.s>2.4:z>(b.to.s||b.to.sun||1)*1.3)?1:0,0])}   // close up it passes behind the planet; from afar it stays in front
+  marks.sort((a,b)=>b[0]-a[0]).forEach(([,...m])=>B.mark.push(...m));   // far ones first, so Claude passes behind a sign and in front of it
   busy=moving;
 
   gl.clearColor(.031,.043,.067,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -352,6 +386,7 @@ function labels(focus,near){
   if(hover&&hover.y)put(hover.pos,hover.sz,`${hover.y[0]}, line ${hover.y[2]}`,13,'#e9e4d8',1,true);
   if(hover&&hover.f)put(hover.pos,hover.s,base(hover.f.p),14,'#fff',1,true);if(sel)put(sel.pos,sel.s,base(sel.f.p),15,'#fff',1,true);
   for(const b of probes.values())if(b.to.f&&b.to!==sel&&b.to!==hover)put(b.to.pos,b.low||b.to.s,base(b.to.f.p),14,'#f2b8a2',1,true);
+  for(const s of stations.values())put(s.at,s.low||s.s*1.05,s.label,13,s.low?'#f2b8a2':'#c3d0e2',1,true);
   for(const b of probes.values()){const q=project(b.pos),r=q&&(b.z||0)*q.k+2;if(q)boxes.push([q.x-r,q.y-r,q.x+r,q.y+r])}   // other names give way to Claude
   if(sel){moons.forEach(m=>{const q=project(m.pos);if(q&&q.k*sel.s>26)put(m.pos,m.sz,m.y[0],11.5,'#bdb9ae',.95)});near.forEach(p=>p!==sel&&put(p.pos,p.s,base(p.f.p),12.5,'#d5dbe6',.95))}
   for(const s of bySize){const q=project(s.at);if(!q)continue;const r=s.own*q.k;if(r<9&&s.total<G.files.length*.12)continue;put(s.at,s.sun*1.1,s.label,Math.round(Math.min(16,12+r*.012)),s.col.h,sel&&sel.sys!==s?.4:.95)}
@@ -361,18 +396,18 @@ function labels(focus,near){
 }
 
 /* ---------- input ---------- */
-function pickAt(x,y){let best=null,bd=1e9;const test=(o,pos,r,slack)=>{const q=project(pos);if(!q)return;const d=Math.hypot(q.x-x,q.y-y),R=Math.max(r*q.k,2)+slack;if(d<R){const s=q.z+d*2;if(s<bd){bd=s;best=o}}};moons.forEach(m=>test(m,m.pos,m.sz,3));planets.forEach(p=>test(p,p.pos,p.s,4));if(!best)systems.forEach(s=>test(s,s.at,s.sun,5));return best}
+function pickAt(x,y){let best=null,bd=1e9;const test=(o,pos,r,slack)=>{const q=project(pos);if(!q)return;const d=Math.hypot(q.x-x,q.y-y),R=Math.max(r*q.k,2)+slack;if(d<R){const s=q.z+d*2;if(s<bd){bd=s;best=o}}};moons.forEach(m=>test(m,m.pos,m.sz,3));planets.forEach(p=>test(p,p.pos,p.s,4));stations.forEach(s=>test(s,s.at,s.s,4));if(!best)systems.forEach(s=>test(s,s.at,s.sun,5));return best}
 const cv=$('gl'),pts=new Map();let moved=0,pinch=0;
 const free=()=>{lastTouch=performance.now();handTill=lastTouch+2500;wake(400)};
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;free();cv.classList.add('drag');$('hits').hidden=true});
 cv.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o){mouse=[e.clientX,e.clientY];handTill=performance.now()+300;wake(200);return}const dx=e.clientX-o[0],dy=e.clientY-o[1];moved+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY]);free();
   if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;return}
   if(moved<5)return;mouse=null;if(e.buttons&2||e.shiftKey){setFollow(false);track=null;const k=cam.d*Math.tan(FOV/2)*2/innerHeight;goal.t=add(add(goal.t,view.x,-dx*k),view.y,dy*k);cam.t=[...goal.t]}else{goal.yaw-=dx*.006;goal.pitch=Math.max(-1.45,Math.min(1.45,goal.pitch+dy*.006))}});
-const up=e=>{if(!pts.delete(e.pointerId))return;pinch=0;cv.classList.remove('drag');if(moved<5&&e.type==='pointerup'&&!pts.size){const h=pickAt(e.clientX,e.clientY);if(h&&h.f)pick(h);else if(h&&h.own)flySys(h),setFollow(false);else if(!h)unpick()}if(e.pointerType==='touch')mouse=null};
+const up=e=>{if(!pts.delete(e.pointerId))return;pinch=0;cv.classList.remove('drag');if(moved<5&&e.type==='pointerup'&&!pts.size){const h=pickAt(e.clientX,e.clientY);if(h&&h.f)pick(h);else if(h&&h.cell)setFollow(false),flyPlace(h);else if(h&&h.own)flySys(h),setFollow(false);else if(!h)unpick()}if(e.pointerType==='touch')mouse=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{mouse=null;hover=null;wake()});cv.addEventListener('contextmenu',e=>e.preventDefault());
 const zoom=k=>{goal.d=Math.max(5,Math.min(extent.r*7,goal.d*k))};
 cv.addEventListener('wheel',e=>{e.preventDefault();free();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?18:1)))*.0028))},{passive:false});
-function setFollow(v){wake(200);following=v;$('follow').setAttribute('aria-pressed',v);if(v){sel=null;$('card').hidden=true;const b=[...probes.values()].at(-1);if(b)b.to.f?flyNear(b.to):flySys(b.to)}}
+function setFollow(v){wake(200);following=v;$('follow').setAttribute('aria-pressed',v);if(v){sel=null;$('card').hidden=true;const b=[...probes.values()].at(-1);if(b)go(b.to)}}
 $('follow').onclick=()=>setFollow(!following);$('home').onclick=()=>{setFollow(false);unpick();home()};
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('hits').hidden){$('hits').hidden=true;return}unpick()}else if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}});
 function pick(p){setFollow(false);$('q').value='';sel=p;$('hits').hidden=true;card();flyTo(p)}

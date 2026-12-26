@@ -1,10 +1,10 @@
 # Project Galaxy
 
-A live 3D map of your codebase for Claude Code. Every file is a planet, every folder is a sun, and you can watch Claude fly from file to file as it works.
+A live 3D map of your codebase for Claude Code. Every file is a planet, every folder is a sun, and you can watch Claude fly from file to file as it works, or out to your phone or browser while it tests there.
 
 The same map also saves Claude some reading. It can ask "what depends on this file?" and get the answer in one step, instead of searching through your code.
 
-![npm's source code as a galaxy, with Claude editing auth.js](docs/map.png)
+![npm's source code as a galaxy. Claude is editing auth.js while a subagent tests on a phone](docs/map.png)
 
 ## Install
 
@@ -39,6 +39,7 @@ Claude also uses the map by itself when you ask how a project is organised or wh
 - **Suns** are folders. **Planets** are files, sized by length.
 - **Lines** are imports. Click a planet to see what it uses and what uses it. Its functions appear as moons.
 - **The orange burst** is Claude, circling the file it is working on. Subagents get a smaller one.
+- **Round signs** are places outside your files: phone, browser, builds and tests, Git, web, database, server and a few more. Each appears the first time Claude works there.
 - Drag to rotate, scroll to zoom, press `/` to search. "Follow Claude" keeps the camera on the work.
 
 ![A selected file, with everything that imports it](docs/file.png)
@@ -71,7 +72,7 @@ It draws only when something moves, and stops completely after about 20 quiet se
 
 ## Privacy
 
-Everything stays on your computer, in a `.galaxy` folder inside each project that Git ignores. It holds the index, notes that Claude saves about files, and a log of recent activity: file paths, search patterns and the first 140 characters of each prompt. `.env` files, keys and similar are never indexed. The map is served to your own machine only.
+Everything stays on your computer, in a `.galaxy` folder inside each project that Git ignores. It holds the index, notes that Claude saves about files, and a log of recent activity: file paths, search patterns, the short descriptions Claude gives its commands, and the first 140 characters of each prompt. The commands themselves are not stored. `.env` files, keys and similar are never indexed. The map is served to your own machine only.
 
 To remove everything, delete `.galaxy` from your projects and `project-galaxy` from `~/.claude/skills`.
 
