@@ -78,4 +78,6 @@ To remove everything, delete `.galaxy` from your projects and `project-galaxy` f
 
 ---
 
+Released under the [MIT licence](LICENSE).
+
 This is an unofficial project, not affiliated with Anthropic. Claude and its logo are trademarks of Anthropic.
