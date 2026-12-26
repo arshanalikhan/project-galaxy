@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Galaxy</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--void:#080b11;--ink:#e9e4d8;--dim:#9a9b9c;--line:#2a303a;--panel:#0e131bf2;--claude:#d97757;--read:#dce9ff;--look:#7fd0c0;
+  --face:Bahnschrift,"DIN Alternate","Avenir Next","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--void);color:var(--ink);font:14px/1.45 var(--face);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab}#gl.drag{cursor:grabbing}#gl.hit{cursor:pointer}#labels{pointer-events:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--claude);outline-offset:2px;border-radius:2px}
+#left{position:fixed;left:24px;top:20px;bottom:20px;width:270px;display:flex;flex-direction:column;gap:20px;pointer-events:none}
+#left>*{pointer-events:auto}
+#left::before{content:'';position:fixed;left:0;top:0;bottom:0;width:380px;background:linear-gradient(90deg,#080b11e6 45%,#080b1100);z-index:-1;pointer-events:none}
+h1{font-size:25px;line-height:1.1;font-weight:600;margin:0 0 4px;overflow-wrap:anywhere;text-wrap:balance}
+.facts{color:var(--dim);margin:0;font-variant-numeric:tabular-nums}
+#now{border-left:2px solid var(--claude);padding:1px 0 1px 12px}
+#now[data-idle]{border-color:var(--line)}
+#now b{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+#now span,#now p{color:var(--dim);margin:0}
+#now p{margin-top:5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#groups{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#groups button{display:flex;align-items:center;gap:9px;width:100%;padding:4px 0}
+#groups button:hover span{text-decoration:underline;text-underline-offset:3px}
+#groups i{width:10px;height:10px;border-radius:50%;flex:none}
+#groups span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#groups em{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
+#path{margin-top:auto;min-height:0;flex:none}
+#path ol{list-style:none;margin:0;padding:0}
+#path li button,#path li div{display:flex;gap:9px;align-items:baseline;width:100%;padding:2px 0;color:var(--dim)}
+#path li:first-child button,#path li:first-child div{color:var(--ink)}
+#path i{width:6px;height:6px;border-radius:50%;flex:none;transform:translateY(-2px)}
+#path span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#left{z-index:1}
+#top{z-index:2;position:fixed;right:24px;top:20px;display:flex;gap:10px;align-items:center}
+#q{width:230px;height:36px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+#q::placeholder{color:var(--dim)}
+.btn{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel);white-space:nowrap}
+.btn:hover{border-color:var(--dim)}.btn[aria-pressed=true]{border-color:var(--claude);color:var(--claude)}
+#hits{position:fixed;right:24px;top:62px;width:340px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;z-index:3}
+#hits button{display:block;width:100%;padding:7px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hits button:hover,#hits button:focus{background:#1b222d}#hits small{color:var(--dim);font-size:12.5px;margin-left:8px}
+#hits p{margin:0;padding:9px 12px;color:var(--dim)}
+#card{position:fixed;right:24px;top:72px;bottom:20px;width:340px;overflow:auto;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:4px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#card h2{font-size:19px;font-weight:600;margin:0 28px 2px 0;overflow-wrap:anywhere;line-height:1.2}
+#card .where{color:var(--dim);overflow-wrap:anywhere;margin:0 0 12px}
+#card p{margin:0 0 12px}#card .note{border-left:2px solid var(--claude);padding-left:10px}
+#card h3{font-size:14px;font-weight:600;margin:18px 0 4px}
+#card ul{list-style:none;margin:0;padding:0}
+#card li button{padding:3px 0;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#card li button:hover{text-decoration:underline;text-underline-offset:3px}
+#card .sym{display:flex;gap:10px;padding:2px 0;font-family:var(--mono);font-size:12.5px}
+#card .sym span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#card .sym em{font-style:normal;color:var(--dim)}
+#card .sym.in{padding-left:14px}
+#close{position:absolute;right:12px;top:12px;width:30px;height:30px;text-align:center;font-size:20px;line-height:1;color:var(--dim)}#close:hover{color:var(--ink)}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+[hidden]{display:none!important}
+@media (max-width:820px){
+  body:has(#card:not([hidden])) #now{display:none}
+  #left::before{width:auto;right:0;bottom:auto;height:calc(var(--head,150px) + 46px);background:linear-gradient(#080b11f5 70%,#080b1100)}
+  #left{left:14px;top:64px;right:14px;width:auto;bottom:12px;gap:12px}#groups,#path{display:none}
+  #top{left:14px;right:14px;top:12px}#q{flex:1;width:0;min-width:0}#hits{left:14px;right:14px;top:54px;width:auto}
+  #card{left:0;right:0;top:auto;bottom:0;width:auto;height:46vh;border-radius:0;border-width:1px 0 0}h1{font-size:20px}
+}
+@media (max-height:640px){#path{display:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D map of the project. Every planet is a file, every sun is a folder. Use the search box to reach any file by keyboard."></canvas>
+<canvas id="labels" aria-hidden="true"></canvas>
+<div id="left">
+  <header><h1 id="name"></h1><p class="facts" id="facts"></p></header>
+  <section id="now" aria-live="polite" data-idle hidden><span id="verb">Waiting for Claude</span><b id="file"></b><p id="task"></p></section>
+  <ul id="groups" aria-label="Areas of the project"></ul>
+  <section id="path" aria-label="Recent activity"><ol id="log"></ol></section>
+</div>
+<div id="top">
+  <input id="q" type="search" placeholder="Find a file or symbol" aria-label="Find a file or symbol" autocomplete="off" spellcheck="false">
+  <button class="btn" id="follow" aria-pressed="false" hidden>Follow Claude</button>
+  <button class="btn" id="home">Whole map</button>
+</div>
+<div id="hits" hidden></div>
+<aside id="card" aria-label="File details" hidden></aside>
+<div id="msg" hidden></div>
+<script>window.__GALAXY__=null/*DATA*/;</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const K=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=9950?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':String(Math.round(n));
+const base=p=>p.slice(p.lastIndexOf('/')+1), dirOf=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1540483477);return((h^h>>>15)>>>0)/4294967296};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const PALETTE=['#d9a441','#4fb3a2','#6e97d6','#c4605a','#97ad50','#a98bd0','#d3c7a6','#cf87a0'].map(h=>({h,c:hex(h)})), OTHER={h:'#8b93a1',c:hex('#8b93a1')};
+// Past the eight main colours, quieter ones: easy to tell from the main areas, but not plain grey.
+const colour=i=>PALETTE[i]||(PALETTE[i]=(h=>{const c=[0,8,4].map(n=>{const k=(n+h/30)%12;return .63-.14*Math.max(-1,Math.min(k-3,9-k,1))});return{h:`rgb(${c.map(v=>Math.round(v*255))})`,c}})(i*137.5%360));
+const KIND={read:{verb:'Reading',h:'#dce9ff'},edit:{verb:'Editing',h:'#d97757'},search:{verb:'Searching',h:'#7fd0c0'},map:{verb:'Checking the map',h:'#7fd0c0'},run:{verb:'Using the shell on',h:'#d3c7a6'}};
+for(const k in KIND)KIND[k].c=hex(KIND[k].h);
+
+/* ---------- vectors ---------- */
+const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),
+ cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]},mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+
+/* ---------- pacing: draw only as often as something on screen needs it ---------- */
+// Your hand on the map: smooth. Claude travelling: 30 frames a second. Only the slow orbits left: about twelve look the same.
+// Nothing for a while: stop drawing altogether until the mouse or Claude moves again.
+const DRIFT_MS=20000,DRIFT_STEP=80;
+let last=0,smoothTill=0,driftTill=0,drawing=false,busy=false,idle=0,skipped=0,vsync=0,hz=60,shown=0,late=0,handTill=0,quality=1,software=false;
+const calmly=()=>still.matches||software;   // no motion: asked for, or no graphics chip to carry it
+function wake(ms=0){
+  if(calmly())ms=Math.min(ms,60);const n=performance.now();smoothTill=Math.max(smoothTill,n+ms);driftTill=n+ms+DRIFT_MS;
+  if(!drawing){drawing=true;last=n;requestAnimationFrame(tick)}else if(idle){clearTimeout(idle);idle=0;requestAnimationFrame(tick)}
+}
+function tick(now){
+  if(vsync){const d=now-vsync;if(d>3&&d<50)hz+=(1000/d-hz)*.08}vsync=now;
+  if(now<smoothTill||busy){
+    // Divide the screen's refresh rate evenly, so the pace never stutters: 90 becomes 45 or 30, 144 becomes 48 or 36.
+    if(++skipped<Math.max(1,Math.floor(hz/(software?10:now<handTill?45:30)+.1))){requestAnimationFrame(tick);return}
+    // A graphics chip that can't keep up gets fewer pixels to fill.
+    if(shown){late+=((now-shown>42)-late)*.08;if(late>.75&&quality>.5){quality*=.75;late=0;resize()}}shown=now;
+  }else shown=0;
+  skipped=0;frame(now);
+  if(now<smoothTill||busy)requestAnimationFrame(tick);
+  else if(now<driftTill&&!calmly()){vsync=0;idle=setTimeout(()=>{idle=0;requestAnimationFrame(tick)},DRIFT_STEP)}
+  else{drawing=false;vsync=0;quiet()}
+}
+
+/* ---------- layout: folders are suns, files orbit them ---------- */
+let G=null, planets=[], systems=[], bySize=[], links=[], byPath=new Map(), sysBy=new Map(), groups=[], extent={c:[0,0,0],r:50};
+const sizeOf=t=>Math.min(4.6,.55+.34*Math.sqrt(t/300));
+function basis(seed,tilt){const a=hash(seed+'~')*6.283,n=unit([Math.sin(tilt)*Math.cos(a),Math.cos(tilt),Math.sin(tilt)*Math.sin(a)]),u=unit(cross(n,[.12,.03,1]));return{u,v:cross(n,u)}}
+function layout(g){
+  const D=new Map(),get=p=>{let d=D.get(p);if(!d){d={path:p,files:[],kids:[],n:0};D.set(p,d);if(p)get(dirOf(p)).kids.push(d)}return d};
+  get('');g.files.forEach((f,i)=>{get(dirOf(f.p)).files.push(i);for(let p=dirOf(f.p);;p=dirOf(p)){get(p).n++;if(!p)break}});
+  // A chain of folders with nothing else inside is one place, not several.
+  const squash=d=>{d.label=d.path?base(d.path):g.name;d.kids=d.kids.map(k=>{let l='';while(!k.files.length&&k.kids.length===1){l+=base(k.path)+'/';k=k.kids[0]}squash(k);k.label=l+k.label;return k})};
+  const root=get('');squash(root);
+  // Colour the level at which the project really branches, so "src" alone doesn't take over.
+  let gs=[...root.kids];const split=[root];
+  for(let i=0;i<4;i++){gs.sort((a,b)=>b.n-a.n);const b=gs[0];if(!b||!b.kids.length||(gs.length>3&&b.n<root.n*.5))break;gs.shift();split.push(b);gs.push(...b.kids)}
+  split.filter(d=>d.files.length).forEach(d=>gs.push({...d,own:true,n:d.files.length}));
+  gs.sort((a,b)=>b.n-a.n);
+  const paint=(d,c)=>{d.col=c;d.kids.forEach(k=>paint(k,c))};paint(root,OTHER);
+  groups=gs.map((d,i)=>{const c=colour(i),t=D.get(d.path);if(d.own)t.col=c;else paint(t,c);return{path:d.path,label:d.own?(d.path?d.label+'/ itself':'top level'):d.label+'/',n:d.n,col:c}});
+  split.forEach(d=>{const x=gs.findIndex(q=>q.own&&q.path===d.path);if(x>=0)d.col=colour(x)});
+
+  const P=[],S=[];
+  const place=d=>{
+    d.sun=d.files.length?1.5+Math.min(3,Math.sqrt(d.files.length)*.3):.8;d.rings=[];
+    const fs=[...d.files].sort((a,b)=>g.files[b].r-g.files[a].r||g.files[b].t-g.files[a].t);let r=d.sun+2.6,k=0,i=0,prev=0;
+    while(i<fs.length){const row=[];let arc=0,mx=0;const cap=fs.length>30?1e9:2+k*2;
+      while(i<fs.length&&row.length<cap){const s=sizeOf(g.files[fs[i]].t),nmx=Math.max(mx,s),need=s*3+1.3;if(row.length&&arc+need>6.283*(r+prev+nmx))break;arc+=need;mx=nmx;row.push(fs[i++])}
+      r+=prev+mx;const b=basis(d.path+k,.12+hash(d.path)*.42+(hash(d.path+k)-.5)*.16),a0=hash(d.path+'a'+k)*6.283,w=.42/Math.pow(r,.75);
+      row.forEach((f,j)=>P[f]={R:r,a:a0+j/row.length*6.283,w,b,sys:d,size:sizeOf(g.files[f].t)});d.rings.push({R:r,b});prev=mx;r+=1.5;k++}
+    d.own=fs.length?r+prev:d.sun+2;
+    d.kids.forEach(place);
+    const ks=[...d.kids].sort((a,b)=>b.rad-a.rad);
+    let area=0;ks.forEach((k,i)=>{const a=i*2.39996+hash(d.path)*6.283,y=(hash(k.path)-.5)*.75,q=d.own+k.rad+3+Math.sqrt(area)*.8;area+=k.rad*k.rad;k.off=[Math.cos(a)*q,y*q*.7,Math.sin(a)*q]});
+    for(let it=0;it<(ks.length>150?14:70);it++)for(let i=0;i<ks.length;i++){const a=ks[i];a.off=a.off.map(v=>v*.985);
+      let l=len(a.off),m=d.own+a.rad+2;if(l<m)a.off=a.off.map(v=>v*m/l);
+      for(let j=0;j<i;j++){const b=ks[j],v=sub(a.off,b.off),l=len(v)||.01,m=a.rad+b.rad+2;if(l<m){const s=(m-l)/l;a.off=add(a.off,v,s*.6);b.off=add(b.off,v,-s*.4)}}}
+    // Bound the whole family by a sphere around its own middle, not around the sun, so lopsided folders still pack tightly.
+    const lo=[-d.own,-d.own,-d.own],hi=[d.own,d.own,d.own];ks.forEach(k=>k.off.forEach((v,i)=>{lo[i]=Math.min(lo[i],v-k.rad);hi[i]=Math.max(hi[i],v+k.rad)}));
+    d.mid=mix(lo,hi,.5);d.rad=Math.max(len(d.mid)+d.own,...ks.map(k=>len(sub(k.off,d.mid))+k.rad))};
+  place(root);
+  const settle=(d,c)=>{d.c=c;S.push(d);d.kids.forEach(k=>settle(k,sub(add(c,k.off),k.mid)))};settle(root,[0,0,0]);
+  return{P,S};
+}
+function load(g){
+  const fresh=!G,{P,S}=layout(g);G=g;
+  const oldS=sysBy,oldP=byPath;sysBy=new Map();byPath=new Map();
+  systems=S.map(d=>{const o=oldS.get(d.path),s=Object.assign(o||{at:fresh?d.c:(oldS.get(dirOf(d.path))||{at:d.c}).at},{path:d.path,label:d.label,c:d.c,own:d.own,sun:d.sun,rings:d.rings,col:d.col,n:d.files.length,total:d.n});sysBy.set(d.path,s);return s});bySize=[...systems].sort((a,b)=>b.total-a.total);
+  planets=g.files.map((f,i)=>{const q=P[i],o=oldP.get(f.p),s=Object.assign(o||{r:fresh?q.R:0,s:fresh?q.size:0,a:q.a,heat:0,hc:KIND.read.c,pos:[0,0,0],born:!fresh},{i,f,R:q.R,w:q.w,b:q.b,size:q.size,sys:sysBy.get(q.sys.path),seed:hash(f.p),col:q.sys.col});if(!o)s.a=q.a;byPath.set(f.p,s);return s});
+  links=g.edges.map(([a,b])=>({a:planets[a],b:planets[b]}));planets.forEach(p=>{p.out=[];p.in=[]});links.forEach(l=>{l.a.out.push(l.b);l.b.in.push(l.a)});
+  let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];systems.forEach(s=>s.c.forEach((v,i)=>{lo[i]=Math.min(lo[i],v-s.own);hi[i]=Math.max(hi[i],v+s.own)}));
+  extent={c:mix(lo,hi,.5),r:Math.max(12,...systems.map(s=>len(sub(s.c,mix(lo,hi,.5)))+s.own))};
+  if(sel)sel=byPath.get(sel.f.p)||null;
+  chrome();if(sel)card();if(fresh){home(true)}wake(1500)
+}
+
+/* ---------- camera ---------- */
+const FOV=.82,cam={t:[0,0,0],d:200,yaw:.6,pitch:.5},goal={t:[0,0,0],d:200,yaw:.6,pitch:.5};
+let W=1,H=1,PX=1,DPR=Math.min(2,devicePixelRatio||1),track=null,following=false,lastTouch=0;
+// Keep the subject out from under the side panels.
+let head=0;
+const pad=()=>innerWidth>820?{l:290,r:$('card').hidden?0:360,t:0,b:0}:{l:0,r:0,t:head,b:$('card').hidden?0:innerHeight*.46};
+function headroom(){head=innerWidth>820?0:Math.max($('facts').getBoundingClientRect().bottom,$('now').getBoundingClientRect().bottom)+6;document.documentElement.style.setProperty('--head',head+'px')}
+// How much further back the camera must be for a view shaped like this one.
+const fit=()=>{const p=pad();return Math.max(1,.8*innerHeight/Math.max(200,innerWidth-p.l-p.r),.8*innerHeight/Math.max(200,innerHeight-p.t-p.b))};
+function home(now){wake(300);track=null;goal.t=[...extent.c];const p=pad();goal.d=extent.r/Math.sin(FOV/2)*(innerWidth>820?.76:.9)*Math.max(1,innerHeight/Math.max(200,innerWidth-p.l-p.r),innerHeight/Math.max(200,innerHeight-p.t-p.b));goal.pitch=.5;if(now)Object.assign(cam,{t:[...goal.t],d:goal.d*(still.matches?1:1.5)})}
+function flyTo(p){wake(300);track=p;goal.d=Math.max(14,p.size*13)*fit()}
+function flySys(s){wake(300);track=s;goal.d=Math.max(24,s.own/Math.sin(FOV/2)*1.15)*fit()}
+
+/* ---------- WebGL ---------- */
+const LOGO='m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.7589 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z';
+// No multisampling, since the shaders soften their own edges, and no request for the power-hungry graphics chip.
+const want={antialias:false,alpha:false,powerPreference:'low-power'};
+const gl=$('gl').getContext('webgl2',want);
+// Some computers have no graphics chip and imitate one on the processor, which is very slow.
+if(gl){const x=gl.getExtension('WEBGL_debug_renderer_info');software=/swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER));if(software)quality=.5}
+if(!gl){$('msg').hidden=false;$('msg').textContent='This view needs WebGL 2. Turn on hardware acceleration in the browser, or open the page in a current Chrome, Edge, Firefox or Safari.'}
+const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;uniform mat4 V,P;uniform vec2 res;uniform float time;\n'+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const n of['V','P','res','time'])u[n]=gl.getUniformLocation(p,n);return{p,u}};
+// One batch = static corner vertices + a per-instance float buffer rebuilt each frame.
+function batch(pr,verts,vn,fields,mode){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,vn,gl.FLOAT,false,0,0);
+  const ib=gl.createBuffer(),stride=fields.reduce((a,b)=>a+b,0);gl.bindBuffer(gl.ARRAY_BUFFER,ib);let o=0;fields.forEach((n,i)=>{gl.enableVertexAttribArray(i+1);gl.vertexAttribPointer(i+1,n,gl.FLOAT,false,stride*4,o*4);gl.vertexAttribDivisor(i+1,1);o+=n});gl.bindVertexArray(null);
+  let data=new Float32Array(stride*256),n=0;return{reset(){n=0},slot(){if((n+1)*stride>data.length){const d=new Float32Array(data.length*2);d.set(data);data=d}return n++*stride},get data(){return data},push(...v){const o=this.slot();data.set(v,o)},
+   draw(){if(!n)return;gl.useProgram(pr.p);gl.uniformMatrix4fv(pr.u.V,false,view.V);gl.uniformMatrix4fv(pr.u.P,false,view.P);gl.uniform2f(pr.u.res,W,H);gl.uniform1f(pr.u.time,clock);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*stride),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(mode,0,verts.length/vn,n)}}}
+const QUAD=[-1,-1,1,-1,-1,1,1,1],view={V:new Float32Array(16),P:new Float32Array(16)};let clock=0,B={};
+if(gl){
+  const planet=prog(`layout(location=0)in vec2 q;layout(location=1)in vec3 c;layout(location=2)in float r;layout(location=3)in vec3 col;layout(location=4)in vec3 s;layout(location=5)in vec3 sun;layout(location=6)in vec3 hc;
+  out vec2 uv;flat out vec3 C,L,X,Y,Z,Hc;flat out vec3 S;void main(){vec4 v=V*vec4(c,1.);float px=-v.z*2./(P[1][1]*res.y),R=max(r,px*1.15);S=vec3(s.x,s.y,s.z*min(1.,r/px+.35));uv=q*(1.+px*1.5/R);C=col;Hc=hc;L=normalize((V*vec4(sun,1.)).xyz-v.xyz);X=vec3(V[0][0],V[1][0],V[2][0]);Y=vec3(V[0][1],V[1][1],V[2][1]);Z=vec3(V[0][2],V[1][2],V[2][2]);v.xy+=uv*R;gl_Position=P*v;}`,
+  `in vec2 uv;flat in vec3 C,L,X,Y,Z,Hc;flat in vec3 S;out vec4 o;
+  float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  float fbm(vec3 p){return n(p)*.53+n(p*2.1)*.27+n(p*4.3)*.14+n(p*8.7)*.06;}
+  void main(){float d=length(uv),w=fwidth(d),a=1.-smoothstep(1.-w,1.+w,d);if(a<.02)discard;float z=sqrt(max(0.,1.-min(1.,d*d)));vec3 N=vec3(uv,z),W=X*N.x+Y*N.y+Z*N.z;
+  float t=time*.06+S.x*40.,c=cos(t),s=sin(t);vec3 p=vec3(c*W.x-s*W.z,W.y,s*W.x+c*W.z);vec3 k=C;
+  if(w<.25){float f=fbm(p*2.6+S.x*50.);if(S.x<.42){float b=sin((p.y+f*.22)*(7.+S.x*22.));k=mix(C*.55,mix(C,vec3(1.),.22),.5+.5*b);k*=.86+.28*f;}else{float e=smoothstep(.42,.6,f);k=mix(C*.42,mix(C,vec3(1.),.12),e);k=mix(k,vec3(.93,.92,.88),smoothstep(.72,.9,abs(p.y)+f*.25-.1)*.75);}}
+  float l=smoothstep(-.18,.95,dot(N,L));vec3 e=k*(.26+1.02*l)+C*pow(1.-z,3.)*(.12+.75*l);e=mix(e,Hc*(.75+.45*z),S.y*.62);o=vec4(e*S.z*a,a);}`);
+  B.planet=batch(planet,QUAD,2,[3,1,3,3,3,3],gl.TRIANGLE_STRIP);
+  const glow=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec4 k;out vec2 uv;flat out vec4 K;void main(){vec4 v=V*vec4(c.xyz,1.);float px=-v.z*2./(P[1][1]*res.y);uv=q;K=k;v.xy+=q*max(c.w,px*5.);gl_Position=P*v;}`,
+  `in vec2 uv;flat in vec4 K;out vec4 o;void main(){float d=length(uv);if(d>1.)discard;float f=1.-d,s=step(0.,K.a),g=f*f*f*.55+s*smoothstep(.24,.12,d);vec3 c=mix(K.rgb,vec3(1.,.98,.93),s*smoothstep(.26,.05,d)*.75);o=vec4(c*g*abs(K.a),0.);}`);
+  B.glow=batch(glow,QUAD,2,[4,4],gl.TRIANGLE_STRIP);
+  const ring=prog(`layout(location=0)in float a;layout(location=1)in vec3 c;layout(location=2)in vec3 u;layout(location=3)in vec3 v;layout(location=4)in vec4 k;flat out vec4 K;void main(){K=k;gl_Position=P*V*vec4(c+u*cos(a)+v*sin(a),1.);}`,`flat in vec4 K;out vec4 o;void main(){o=vec4(K.rgb*K.a,0.);}`);
+  B.ring=batch(ring,Array.from({length:97},(_,i)=>i/96*6.28319),1,[3,3,3,4],gl.LINE_STRIP);
+  const edge=prog(`layout(location=0)in vec2 q;layout(location=1)in vec3 a;layout(location=2)in vec3 b;layout(location=3)in vec4 k;layout(location=4)in vec2 h;out float t;flat out vec4 K;flat out vec2 F;out float side;
+  vec4 at(float t){vec3 m=(a+b)*.5+vec3(0,1,0)*length(b-a)*.2;return P*V*vec4(mix(mix(a,m,t),mix(m,b,t),t),1.);}
+  void main(){t=q.x;side=q.y;K=k;F=h;vec4 p=at(t),n=at(min(1.,t+.03)),o=at(max(0.,t-.03));vec2 d=(n.xy/max(n.w,.01)-o.xy/max(o.w,.01))*res;d=length(d)>1e-4?normalize(d):vec2(1,0);p.xy+=vec2(-d.y,d.x)*q.y*h.x/res*p.w;gl_Position=p;}`,
+  `in float t,side;flat in vec4 K;flat in vec2 F;out vec4 o;void main(){float e=smoothstep(1.,.35,abs(side)),a=K.a;if(F.y>0.){float f=fract(t*2.-time*.45*F.y);a*=.4+1.1*smoothstep(.55,1.,f);}o=vec4(K.rgb*a*e,0.);}`);
+  const thread=prog(`layout(location=0)in float t;layout(location=1)in vec3 a;layout(location=2)in vec3 b;layout(location=3)in vec4 k;flat out vec4 K;void main(){K=k;vec3 m=(a+b)*.5+vec3(0,1,0)*length(b-a)*.2;gl_Position=P*V*vec4(mix(mix(a,m,t),mix(m,b,t),t),1.);}`,`flat in vec4 K;out vec4 o;void main(){o=vec4(K.rgb*K.a,0.);}`);
+  B.thread=batch(thread,Array.from({length:17},(_,i)=>i/16),1,[3,3,4],gl.LINE_STRIP);
+  const rib=[];for(let i=0;i<=18;i++)rib.push(i/18,-1,i/18,1);B.edge=batch(edge,rib,2,[3,3,4,2],gl.TRIANGLE_STRIP);
+  // Claude is shown by its own mark, painted once from its outline and used as a picture that always faces the viewer.
+  const mark=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec2 a;out vec2 uv;void main(){vec4 v=V*vec4(c.xyz,1.);float s=sin(a.x),o=cos(a.x);uv=q*.5+.5;v.xy+=mat2(o,s,-s,o)*q*c.w;gl_Position=P*v;if(a.y>.5)gl_Position.z=-gl_Position.w*.99;}`,
+  `uniform sampler2D img;in vec2 uv;out vec4 o;void main(){o=texture(img,uv);if(o.a<.01)discard;}`);
+  B.mark=batch(mark,QUAD,2,[4,2],gl.TRIANGLE_STRIP);
+  {const c=document.createElement('canvas'),x=c.getContext('2d'),p=new Path2D(LOGO);c.width=c.height=256;x.translate(128,128);x.scale(9.2,9.2);x.translate(-12,-12);x.lineJoin='round';x.lineWidth=2.2;x.strokeStyle='#080b11';x.stroke(p);x.fillStyle='#d97757';x.fill(p);
+   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
+  // Far background stars sit on a fixed sphere of directions.
+  const sky=prog(`layout(location=0)in vec2 q;layout(location=1)in vec4 c;layout(location=2)in vec3 k;flat out vec3 K;out vec2 uv;void main(){uv=q;K=k;vec4 v=P*vec4(mat3(V)*c.xyz*50.,1.);v.xy+=q*c.w/res*v.w*2.;gl_Position=v;}`,`in vec2 uv;flat in vec3 K;out vec4 o;void main(){o=vec4(K*smoothstep(1.,.1,length(uv)),0.);}`);
+  B.sky=batch(sky,QUAD,2,[4,3],gl.TRIANGLE_STRIP);let r=7;const rnd=()=>(r=Math.imul(r,48271)%2147483647,Math.abs(r)/2147483647);
+  for(let i=0;i<1500;i++){const y=rnd()*2-1,a=rnd()*6.283,q=Math.sqrt(1-y*y),m=Math.pow(rnd(),5),w=rnd(),l=.2+m*.6;B.sky.push(q*Math.cos(a),y,q*Math.sin(a),.9*DPR+m*1.5*DPR,l*(.85+w*.15),l*.93,l*(1.05-w*.25))}
+  $('gl').addEventListener('webglcontextlost',e=>e.preventDefault());$('gl').addEventListener('webglcontextrestored',()=>location.reload());
+}
+const L2=$('labels').getContext('2d');
+// Drawing text is slow, so each label is drawn once onto a sheet and copied from there afterwards.
+const sheet=document.createElement('canvas'),S2=sheet.getContext('2d'),cells=new Map();let cellX=0,cellY=0,cellH=0;sheet.width=sheet.height=2048;
+function cell(text,size,col,bold){
+  const key=text+'|'+size+col+bold;let c=cells.get(key);if(c)return c;
+  S2.font=`${bold?600:500} ${size*DPR}px Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif`;
+  const pad=3*DPR,tw=S2.measureText(text).width,w=Math.ceil(tw+pad*2),h=Math.ceil(size*DPR*1.3+pad*2),up=size*DPR+pad;
+  if(cellX+w>sheet.width){cellX=0;cellY+=cellH;cellH=0}
+  if(cellY+h>sheet.height){S2.clearRect(0,0,sheet.width,sheet.height);cells.clear();cellX=cellY=cellH=0}
+  S2.lineWidth=4*DPR;S2.lineJoin='round';S2.strokeStyle='#080b11';S2.save();S2.beginPath();S2.rect(cellX,cellY,w,h);S2.clip();S2.strokeText(text,cellX+pad,cellY+up);S2.fillStyle=col;S2.fillText(text,cellX+pad,cellY+up);S2.restore();
+  c={x:cellX,y:cellY,w,h,pad,up,tw:tw/DPR};cells.set(key,c);cellX+=w;cellH=Math.max(cellH,h);return c
+}
+function resize(){
+  const d=Math.min(2,devicePixelRatio||1);if(d!==DPR){DPR=d;cells.clear();cellX=cellY=cellH=0}
+  PX=Math.max(.6,Math.min(1.5,DPR)*quality);W=Math.max(1,Math.round(innerWidth*PX));H=Math.max(1,Math.round(innerHeight*PX));
+  headroom();$('gl').width=W;$('gl').height=H;$('labels').width=Math.round(innerWidth*DPR);$('labels').height=Math.round(innerHeight*DPR);if(gl)gl.viewport(0,0,W,H);wake(200)
+}
+addEventListener('resize',resize);resize();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake(300)});still.addEventListener('change',()=>wake(100));
+
+function camera(){
+  const cp=Math.cos(cam.pitch),dir=[Math.sin(cam.yaw)*cp,Math.sin(cam.pitch),Math.cos(cam.yaw)*cp],eye=add(cam.t,dir,cam.d),x=unit(cross([0,1,0],dir)),y=cross(dir,x);
+  view.eye=eye;view.x=x;view.y=y;view.z=dir;view.V.set([x[0],y[0],dir[0],0,x[1],y[1],dir[1],0,x[2],y[2],dir[2],0,-dot(x,eye),-dot(y,eye),-dot(dir,eye),1]);
+  const f=1/Math.tan(FOV/2),n=Math.max(.2,cam.d*.02),z=cam.d+extent.r*4+400,p=pad();view.ox=(p.l-p.r)/innerWidth;view.oy=(p.b-p.t)/innerHeight;
+  view.f=f;view.P.set([f*H/W,0,0,0,0,f,0,0,-view.ox,-view.oy,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0]);
+}
+const project=p=>{const v=sub(p,view.eye),z=-dot(v,view.z);if(z<.3)return null;return{x:(dot(v,view.x)*view.f*H/W/z+view.ox+1)*innerWidth/2,y:(1-dot(v,view.y)*view.f/z-view.oy)*innerHeight/2,k:view.f*innerHeight/2/z,z}};
+
+/* ---------- Claude's probes: one per agent ---------- */
+const probes=new Map();let queue=[],nextAt=0,sel=null,hover=null,mouse=null,moons=[],spent=0,mapped=0;
+function visit(e){
+  const k=KIND[e.kind];if(!k)return;
+  const ps=(e.files||[]).map(p=>byPath.get(p)).filter(Boolean),s=e.dir!=null?sysBy.get(e.dir):null;
+  ps.forEach((p,i)=>{p.heat=Math.max(p.heat,i?.75:1);p.hc=k.c});
+  const to=ps[0]||s;if(to){let b=probes.get(e.who);
+    // Map lookups made before the session is known belong to the same Claude.
+    if(!b&&!e.agent&&probes.has('main')){b=probes.get('main');probes.delete('main');probes.set(e.who,b)}
+    if(!b){if(probes.size>7)probes.delete(probes.keys().next().value);b={pos:add(to.pos||to.at,[0,extent.r*.25,0]),trail:[],ang:0,small:e.agent};probes.set(e.who,b)}b.to=to;b.c=k.c;b.at=clock;if(following)to.f?flyNear(to):flySys(to)}
+  logLine(e,to);$('now').removeAttribute('data-idle');said=e.kind==='search'||e.kind==='map'?k.verb+(ps.length?'':' for'):k.verb;$('verb').textContent=(e.agent?'Subagent: ':'')+said;said='Last: '+(e.agent?'subagent ':'')+said[0].toLowerCase()+said.slice(1);$('file').textContent=ps.length&&e.kind!=='search'?base(ps[0].f.p)+(ps.length>1?` and ${ps.length-1} more`:''):e.label||'';headroom();
+}
+// Once drawing stops, stop claiming that something is happening right now.
+let said='';function quiet(){if(said&&!$('now').hasAttribute('data-idle')){$('now').setAttribute('data-idle','');$('verb').textContent=said}}
+function flyNear(p){wake(300);track=p;goal.d=Math.max(26,Math.min(p.sys.own*2.3,95))*fit()}
+function logLine(e,to){const li=el('li'),b=el(to?'button':'div'),d=el('i');d.style.background=KIND[e.kind].h;const n=e.files?.length||0;b.append(d,el('span','',(KIND[e.kind].verb.replace('Using the shell on','Shell').replace('Checking the map','Map'))+' '+(n&&e.kind!=='search'&&e.kind!=='map'?base(e.files[0]):e.label||(n?base(e.files[0]):''))));if(to)b.onclick=()=>to.f?pick(to):flySys(to);li.append(b);$('log').prepend(li);while($('log').children.length>7)$('log').lastChild.remove()}
+function count(e){if(e.kind==='read')spent+=e.tok||0;if(e.kind==='map')mapped+=e.tok||0}
+function facts(){const t=G.files.reduce((n,f)=>n+f.t,0)+(G.hiddenTok||0);$('facts').textContent=`${(G.files.length+(G.hidden||0)).toLocaleString()} files, about ${K(t)} tokens`+(G.hidden?`. Showing the ${G.files.length.toLocaleString()} most connected.`:'')+(spent||mapped?`. Claude has used ${[spent&&K(spent)+' reading files',mapped&&K(mapped)+' on map lookups'].filter(Boolean).join(' and ')}.`:'')}
+function onEvent(e,replay){if(e.kind==='prompt'){if(!replay||Date.now()-e.t<36e5)$('task').textContent=e.label;headroom();return}count(e);if(replay){const p=byPath.get(e.files?.[0]);if(KIND[e.kind])logLine(e,p||(e.dir!=null?sysBy.get(e.dir):null));if(p&&Date.now()-e.t<6e5){p.heat=.35;p.hc=KIND[e.kind].c}}else{queue.push(e);wake(900)}facts()}
+
+/* ---------- frame ---------- */
+function frame(now){
+  if(!G||!gl)return;
+  const dt=Math.min(.1,(now-last)/1000);last=now;const calm=calmly();if(!calm)clock+=dt;
+  if(queue.length>14)queue.splice(0,queue.length-6).forEach(e=>KIND[e.kind]&&logLine(e,byPath.get(e.files?.[0])));
+  if(queue.length&&now>nextAt){visit(queue.shift());nextAt=now+(queue.length>10?90:queue.length?380:0)}
+  const e=(r)=>calm?1:1-Math.exp(-dt*r);
+  let moving=queue.length>0;
+  systems.forEach(s=>{s.at=mix(s.at,s.c,e(3));if(len(sub(s.at,s.c))>.08)moving=true});
+  const slow=sel?.25:1;
+  for(const p of planets){if(!calm)p.a+=p.w*dt*slow;p.r+=(p.R-p.r)*e(2.5);p.s+=(p.size-p.s)*e(2.5);if(Math.abs(p.R-p.r)+Math.abs(p.size-p.s)>.03)moving=true;const c=Math.cos(p.a)*p.r,s=Math.sin(p.a)*p.r,o=p.sys.at,{u,v}=p.b,q=p.pos;q[0]=o[0]+u[0]*c+v[0]*s;q[1]=o[1]+u[1]*c+v[1]*s;q[2]=o[2]+u[2]*c+v[2]*s;p.heat*=Math.exp(-dt*(p.heat>.3?.16:.03))}
+  if(track)goal.t=[...(track.pos||track.at)];
+  if(following&&!calm&&now<smoothTill&&now-lastTouch>4000)goal.yaw+=dt*.05;
+  cam.t=mix(cam.t,goal.t,e(track&&len(sub(cam.t,goal.t))<cam.d*.05?12:3.2));for(const k of['d','yaw','pitch'])cam[k]+=(goal[k]-cam[k])*e(k==='d'?3.2:9);
+  if(len(sub(cam.t,goal.t))>cam.d*.008||Math.abs(goal.d-cam.d)>goal.d*.004||Math.abs(goal.yaw-cam.yaw)+Math.abs(goal.pitch-cam.pitch)>.003)moving=true;
+  camera();if(mouse)hover=pickAt(mouse[0],mouse[1]);$('gl').classList.toggle('hit',!!hover);
+
+  const near=new Set();const focus=sel||(hover&&hover.f?hover:null);if(focus){near.add(focus);focus.out.forEach(p=>near.add(p));focus.in.forEach(p=>near.add(p))}
+  for(const k of['planet','glow','ring','edge','thread','mark'])B[k].reset();
+  for(const s of systems){const c=s.col.c,d=sel?.55:1;B.glow.push(...s.at,s.sun*(s.n?3.1:2.4),...c,(s.n?.95:.4)*d);
+    for(const r of s.rings)B.ring.push(...s.at,...r.b.u.map(v=>v*r.R),...r.b.v.map(v=>v*r.R),...c,sel?(sel.sys===s?.2:.05):.13)}
+  const far=Math.min(1,cam.d/(extent.r*1.2));
+  for(const p of planets){const d=sel&&!near.has(p)?.34:1;const o=B.planet.slot(),D=B.planet.data,c=p.col.c,u=p.sys.at;D[o]=p.pos[0];D[o+1]=p.pos[1];D[o+2]=p.pos[2];D[o+3]=p.s;D[o+4]=c[0];D[o+5]=c[1];D[o+6]=c[2];D[o+7]=p.seed;D[o+8]=Math.min(1,p.heat);D[o+9]=d;D[o+10]=u[0];D[o+11]=u[1];D[o+12]=u[2];D[o+13]=p.hc[0];D[o+14]=p.hc[1];D[o+15]=p.hc[2];if(p.heat>.05)B.glow.push(...p.pos,p.s*(2.6+p.heat*2.2)+far*p.heat*4,...p.hc,p.heat*.6)}
+  const many=links.length>500,thin=Math.min(.2,2.6/Math.sqrt(links.length+1)),hair=thin*(PX>1.4?1.4:.8);
+  for(const l of links){const hot=focus&&(l.a===focus||l.b===focus);if(sel&&!hot)continue;const c=hot?(l.a===focus?[.86,.91,1]:l.b.col.c):l.a.col.c,w=Math.max(l.a.heat,l.b.heat),a=l.a.pos,b=l.b.pos;
+    if(many&&!hot&&w<.3){const o=B.thread.slot(),D=B.thread.data;D[o]=a[0];D[o+1]=a[1];D[o+2]=a[2];D[o+3]=b[0];D[o+4]=b[1];D[o+5]=b[2];D[o+6]=c[0];D[o+7]=c[1];D[o+8]=c[2];D[o+9]=hair;continue}
+    const o=B.edge.slot(),D=B.edge.data;D[o]=a[0];D[o+1]=a[1];D[o+2]=a[2];D[o+3]=b[0];D[o+4]=b[1];D[o+5]=b[2];D[o+6]=c[0];D[o+7]=c[1];D[o+8]=c[2];D[o+9]=hot?.8:thin+(w>.3?w*.12:0);D[o+10]=hot?2.6*PX:1.3*PX;D[o+11]=hot&&!calm?1:0}
+  moons=[];
+  if(sel){const ys=sel.f.y.filter(y=>!y[4]).slice(0,26);ys.forEach((y,i)=>{const b=basis(sel.f.p+(i%3),.25+(i%3)*.3),r=sel.s*(1.75+(i%3)*.5+Math.floor(i/9)*.25),a=i*2.4+clock*(.22-(i%3)*.05),c=Math.cos(a)*r,s=Math.sin(a)*r,pos=[0,1,2].map(j=>sel.pos[j]+b.u[j]*c+b.v[j]*s),sz=sel.s*Math.min(.24,.07+.02*Math.sqrt((y[3]-y[2])/3));moons.push({y,pos,sz});B.planet.push(...pos,sz,...mix(sel.col.c,[.9,.89,.85],.6),hash(y[0]),0,1,...sel.sys.at,1,1,1)});
+    for(let i=0;i<Math.min(3,ys.length);i++){const b=basis(sel.f.p+i,.25+i*.3),r=sel.s*(1.75+i*.5);B.ring.push(...sel.pos,...b.u.map(v=>v*r),...b.v.map(v=>v*r),.8,.8,.76,.16)}}
+  for(const b of probes.values()){
+    const to=b.to.pos||b.to.at,R=(b.to.s||b.to.sun||1)*1.7+.5,age=clock-b.at;
+    if(!calm){b.ang+=dt*(.35+2*Math.exp(-age/1.1));if(age<1.8)moving=true}      // sweeps in, then circles slowly
+    b.pos=mix(b.pos,[to[0]+Math.cos(b.ang)*R,to[1]+Math.sin(b.ang*.6)*R*.35,to[2]+Math.sin(b.ang)*R],e(4.2));
+    const z=Math.max(.55,len(sub(b.pos,view.eye))*.016)*(b.small?.7:1);b.low=R*.8+z;      // lowest point of the circle, so the file's name can sit below it
+    if(!calm){b.trail.unshift({p:[...b.pos],t:clock});while(clock-b.trail.at(-1).t>1.1)b.trail.pop();
+      for(let i=1;i<b.trail.length;i++){const A=b.trail[i-1],Z=b.trail[i],n=Math.min(16,Math.ceil(len(sub(A.p,Z.p))/(z*.4)));for(let j=0;j<n;j++){const f=1-(clock-A.t-(Z.t-A.t)*j/n)/1.1;B.glow.push(...mix(A.p,Z.p,j/n),z*(.35+.75*f),.85,.47,.34,-.75*f*f)}}}
+    B.glow.push(...b.pos,z*2.8,.85,.47,.34,-.9);b.z=z;B.mark.push(...b.pos,z,b.ang*.5,z>(b.to.s||b.to.sun||1)*1.3?1:0)}   // close up it passes behind the planet; from afar it stays in front
+  busy=moving;
+
+  gl.clearColor(.031,.043,.067,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.DEPTH_TEST);B.sky.draw();gl.enable(gl.DEPTH_TEST);gl.depthMask(true);B.planet.draw();gl.depthMask(false);B.ring.draw();B.thread.draw();B.edge.draw();B.glow.draw();B.mark.draw();gl.depthMask(true);
+  labels(focus,near);
+}
+function labels(focus,near){
+  L2.clearRect(0,0,$('labels').width,$('labels').height);const boxes=[],p0=pad();
+  // Text never runs underneath the panels.
+  if(innerWidth>820){boxes.push([0,0,p0.l+14,innerHeight]);if(p0.r)boxes.push([innerWidth-p0.r-14,0,innerWidth,innerHeight]);boxes.push([innerWidth-500,0,innerWidth,62])}else boxes.push([0,0,innerWidth,p0.t]);
+  const put=(at,off,text,size,col,a,bold)=>{
+    const q=project(at);if(!q||q.x<-50||q.x>innerWidth+50||q.y<0||q.y>innerHeight)return;
+    const c=cell(text.length>48?text.slice(0,47)+'…':text,size,col,!!bold),x=q.x-c.tw/2,y=q.y+off*q.k+size+3,b=[x-5,y-size-1,x+c.tw+5,y+5];
+    if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return;
+    boxes.push(b);L2.globalAlpha=a;L2.drawImage(sheet,c.x,c.y,c.w,c.h,Math.round(x*DPR-c.pad),Math.round(y*DPR-c.up),c.w,c.h)};
+  if(hover&&hover.y)put(hover.pos,hover.sz,`${hover.y[0]}, line ${hover.y[2]}`,13,'#e9e4d8',1,true);
+  if(hover&&hover.f)put(hover.pos,hover.s,base(hover.f.p),14,'#fff',1,true);if(sel)put(sel.pos,sel.s,base(sel.f.p),15,'#fff',1,true);
+  for(const b of probes.values())if(b.to.f&&b.to!==sel&&b.to!==hover)put(b.to.pos,b.low||b.to.s,base(b.to.f.p),14,'#f2b8a2',1,true);
+  for(const b of probes.values()){const q=project(b.pos),r=q&&(b.z||0)*q.k+2;if(q)boxes.push([q.x-r,q.y-r,q.x+r,q.y+r])}   // other names give way to Claude
+  if(sel){moons.forEach(m=>{const q=project(m.pos);if(q&&q.k*sel.s>26)put(m.pos,m.sz,m.y[0],11.5,'#bdb9ae',.95)});near.forEach(p=>p!==sel&&put(p.pos,p.s,base(p.f.p),12.5,'#d5dbe6',.95))}
+  for(const s of bySize){const q=project(s.at);if(!q)continue;const r=s.own*q.k;if(r<9&&s.total<G.files.length*.12)continue;put(s.at,s.sun*1.1,s.label,Math.round(Math.min(16,12+r*.012)),s.col.h,sel&&sel.sys!==s?.4:.95)}
+  const named=new Set([...probes.values()].map(b=>b.to));named.add(hover);
+  if(!sel){const cand=planets.filter(p=>{if(named.has(p))return false;const q=project(p.pos);return q&&p.s*q.k>5.5}).sort((a,b)=>b.heat-a.heat||b.f.r-a.f.r).slice(0,70);cand.forEach(p=>put(p.pos,p.s,base(p.f.p),11.5,'#c9c6bd',.85))}
+  L2.globalAlpha=1;
+}
+
+/* ---------- input ---------- */
+function pickAt(x,y){let best=null,bd=1e9;const test=(o,pos,r,slack)=>{const q=project(pos);if(!q)return;const d=Math.hypot(q.x-x,q.y-y),R=Math.max(r*q.k,2)+slack;if(d<R){const s=q.z+d*2;if(s<bd){bd=s;best=o}}};moons.forEach(m=>test(m,m.pos,m.sz,3));planets.forEach(p=>test(p,p.pos,p.s,4));if(!best)systems.forEach(s=>test(s,s.at,s.sun,5));return best}
+const cv=$('gl'),pts=new Map();let moved=0,pinch=0;
+const free=()=>{lastTouch=performance.now();handTill=lastTouch+2500;wake(400)};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;free();cv.classList.add('drag');$('hits').hidden=true});
+cv.addEventListener('pointermove',e=>{const o=pts.get(e.pointerId);if(!o){mouse=[e.clientX,e.clientY];handTill=performance.now()+300;wake(200);return}const dx=e.clientX-o[0],dy=e.clientY-o[1];moved+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY]);free();
+  if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;return}
+  if(moved<5)return;mouse=null;if(e.buttons&2||e.shiftKey){setFollow(false);track=null;const k=cam.d*Math.tan(FOV/2)*2/innerHeight;goal.t=add(add(goal.t,view.x,-dx*k),view.y,dy*k);cam.t=[...goal.t]}else{goal.yaw-=dx*.006;goal.pitch=Math.max(-1.45,Math.min(1.45,goal.pitch+dy*.006))}});
+const up=e=>{if(!pts.delete(e.pointerId))return;pinch=0;cv.classList.remove('drag');if(moved<5&&e.type==='pointerup'&&!pts.size){const h=pickAt(e.clientX,e.clientY);if(h&&h.f)pick(h);else if(h&&h.own)flySys(h),setFollow(false);else if(!h)unpick()}if(e.pointerType==='touch')mouse=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>{mouse=null;hover=null;wake()});cv.addEventListener('contextmenu',e=>e.preventDefault());
+const zoom=k=>{goal.d=Math.max(5,Math.min(extent.r*7,goal.d*k))};
+cv.addEventListener('wheel',e=>{e.preventDefault();free();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?18:1)))*.0028))},{passive:false});
+function setFollow(v){wake(200);following=v;$('follow').setAttribute('aria-pressed',v);if(v){sel=null;$('card').hidden=true;const b=[...probes.values()].at(-1);if(b)b.to.f?flyNear(b.to):flySys(b.to)}}
+$('follow').onclick=()=>setFollow(!following);$('home').onclick=()=>{setFollow(false);unpick();home()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('hits').hidden){$('hits').hidden=true;return}unpick()}else if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}});
+function pick(p){setFollow(false);$('q').value='';sel=p;$('hits').hidden=true;card();flyTo(p)}
+function unpick(){if(!sel)return;const s=sel.sys;sel=null;$('card').hidden=true;headroom();flySys(s)}
+
+/* ---------- panels ---------- */
+function chrome(){$('name').textContent=G.name;document.title=G.name+' · Project Galaxy';facts();$('groups').replaceChildren(...groups.slice(0,14).map(g=>{const li=el('li'),b=el('button'),i=el('i');i.style.background=g.col.h;b.append(i,el('span','',g.label),el('em','',g.n.toLocaleString()));b.onclick=()=>{setFollow(false);sel=null;$('card').hidden=true;const s=sysBy.get(g.path);if(s)flySys(s)};li.append(b);return li}))}
+function card(){const p=sel,f=p.f,c=$('card'),x=el('button','','×');x.id='close';x.setAttribute('aria-label','Close details');x.onclick=unpick;
+  c.replaceChildren(x,el('h2','',base(f.p)),el('p','where',(dirOf(f.p)||'top level')+` · ${f.n.toLocaleString()} lines, about ${K(f.t)} tokens`));if(f.s)c.append(el('p','',f.s));if(f.note)c.append(el('p','note',f.note));
+  const list=(t,a)=>{if(!a.length)return;c.append(el('h3','',`${t} (${a.length})`));const u=el('ul');[...a].sort((x,y)=>y.f.r-x.f.r).slice(0,40).forEach(q=>{const l=el('li'),b=el('button','',q.f.p);b.title=q.f.p;b.onclick=()=>pick(q);l.append(b);u.append(l)});c.append(u)};
+  list('Imported by',p.in);list('Imports',p.out);
+  if(f.y.length){c.append(el('h3','',`Inside (${f.y.length})`));f.y.slice(0,200).forEach(y=>{const d=el('div','sym'+(y[4]?' in':''));d.append(el('span','',y[0]),el('em','',y[3]>y[2]?`${y[2]}-${y[3]}`:y[2]));c.append(d)})}
+  c.hidden=false;c.scrollTop=0;headroom()}
+$('q').addEventListener('input',()=>{const v=$('q').value.trim().toLowerCase(),h=$('hits');if(v.length<2){h.hidden=true;return}const out=[];for(const p of planets){const b=base(p.f.p).toLowerCase();let s=b.startsWith(v)?4:b.includes(v)?3:p.f.p.toLowerCase().includes(v)?1.5:0,y=null;for(const q of p.f.y){const n=q[0].toLowerCase(),k=n===v?5:n.startsWith(v)?2.5:n.includes(v)?1:0;if(k>s){s=k;y=q}}if(s)out.push([s+p.f.r,p,y])}
+  out.sort((a,b)=>b[0]-a[0]);h.replaceChildren(...out.slice(0,12).map(([,p,y])=>{const b=el('button','',y?y[0]:base(p.f.p));b.append(el('small','',y?`${base(p.f.p)}, line ${y[2]}`:dirOf(p.f.p)));b.onclick=()=>pick(p);return b}));if(!out.length)h.append(el('p','','No file or symbol has that in its name.'));h.hidden=false});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='ArrowDown'){const b=$('hits').querySelector('button');if(b&&!$('hits').hidden){e.preventDefault();e.key==='Enter'?b.click():b.focus()}}});
+$('hits').addEventListener('keydown',e=>{const d=e.key==='ArrowDown'?'nextElementSibling':e.key==='ArrowUp'?'previousElementSibling':0;if(d){e.preventDefault();(document.activeElement[d]||$('q')).focus()}});
+
+/* ---------- data ---------- */
+async function live(){
+  const get=async()=>load(await(await fetch('graph')).json());await get();
+  $('now').hidden=false;$('follow').hidden=false;headroom();setFollow(true);home(true);
+  const es=new EventSource('events');let first=true,build;
+  es.onmessage=async m=>{const d=JSON.parse(m.data);if(d.type==='history'){if(first)build=d.build;else if(d.build!==build)return location.reload();   // the skill was updated: fetch the new page
+    if(first)d.events.forEach(e=>onEvent(e,true));first=false}else if(d.type==='graph')await get();else onEvent(d.event)};
+  es.onopen=()=>{if($('verb').textContent.startsWith('Lost'))$('verb').textContent='Waiting for Claude'};
+  es.onerror=()=>{$('now').setAttribute('data-idle','');$('verb').textContent='Lost the connection. Ask Claude to open the galaxy again.';$('file').textContent=''};
+}
+if(gl){if(window.__GALAXY__)load(window.__GALAXY__);else live().catch(()=>{$('msg').hidden=false;$('msg').textContent='The project map could not be loaded. Ask Claude to open the galaxy again.'})}
+</script>
+</body>
+</html>
